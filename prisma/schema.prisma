@@ -1,0 +1,66 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum planType {
+  free
+  pro
+}
+
+enum usageTypes {
+  api_call
+  ai_tokens
+}
+
+model Plan {
+  id              String    @id @default(dbgenerated("gen_random_uuid()"))
+  name            planType  @default(free)
+  price_cents     Int     
+  api_call_limit  Int       @db.Integer
+  ai_token_limit  Int       @db.Integer
+  stripe_price_id String? 
+  tenant          Tenant[]
+}
+
+model Tenant {
+  id                     String    @id @default(dbgenerated("gen_random_uudi()"))
+  name                   String    @db.VarChar()
+  email                  String    @db.VarChar()
+  plan_id                String
+  plan                   Plan      @relation(fields: [plan_id], references: [id])
+  stripe_customer_id     String?  
+  stripe_subscription_id String?
+  current_period_start   DateTime  @db.Date
+  current_period_end     DateTime  @db.Date
+  usageEvent             UsageEvent[]
+}
+
+model UsageEvent {
+  id                String      @id @default(dbgenerated("gen_random_uuid()"))
+  tenant_id         String
+  tenant            Tenant      @relation(fields: [tenant_id], references: [id])
+  idempotency_key   String      @unique
+  type              usageTypes
+  quantity          Int         @db.Integer
+  token_breakdown   Json?
+  cost_cents        Int
+  created_at        DateTime    @default(now())
+}
+
+model WebhookEvent {
+  id                  String        @id @default(dbgenerated("gen_random_uuid()"))
+  stripe_event_id     String        @unique
+  type                String        
+  payload             String
+  received_at         DateTime      @default(now())
+}
